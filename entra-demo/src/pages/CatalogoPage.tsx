@@ -25,6 +25,7 @@ interface CatalogoProps {
     onBack: () => void;
     onLogin: () => void;
     onLogout: () => void;
+    abrirCheckoutInicial: boolean;
 }
 
 export default function CatalogoPage({
@@ -32,6 +33,7 @@ export default function CatalogoPage({
     onBack,
     onLogin,
     onLogout,
+    abrirCheckoutInicial,
 }: CatalogoProps) {
     const { instance, accounts } = useMsal();
 
@@ -44,7 +46,8 @@ export default function CatalogoPage({
     const [productoSeleccionado, setProductoSeleccionado] =
         useState<Producto | null>(null);
     const [carritoAbierto, setCarritoAbierto] = useState(false);
-    const [checkoutAbierto, setCheckoutAbierto] = useState(false);
+    const [checkoutAbierto, setCheckoutAbierto] =
+        useState(abrirCheckoutInicial);
 
     const {
         items,
@@ -152,6 +155,7 @@ export default function CatalogoPage({
 
     return (
         <div className="catalogo-page">
+
             <CatalogoNavbar
                 isAuthenticated={isAuthenticated}
                 nombreUsuario={
@@ -242,6 +246,7 @@ export default function CatalogoPage({
                 onVaciar={vaciarCarrito}
                 onCheckout={manejarIrAlCheckout}
             />
+
         </div>
     );
 }

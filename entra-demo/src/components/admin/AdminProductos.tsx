@@ -1,5 +1,5 @@
 
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useMsal } from '@azure/msal-react';
 import type { AccountInfo } from '@azure/msal-browser';
 
@@ -64,6 +64,23 @@ function AdminProductos() {
         useState<FormularioProducto>(FORMULARIO_VACIO);
 
     const [mostrarFormulario, setMostrarFormulario] = useState(false);
+
+    // Referencia al formulario para desplazar la página hasta él.
+    const formularioRef = useRef<HTMLFormElement>(null);
+
+    // Desplaza suavemente la página cuando se abre el formulario.
+    useEffect(() => {
+        if (mostrarFormulario) {
+            const temporizador = window.setTimeout(() => {
+                formularioRef.current?.scrollIntoView({
+                    behavior: 'smooth',
+                    block: 'start',
+                });
+            }, 100);
+
+            return () => window.clearTimeout(temporizador);
+        }
+    }, [mostrarFormulario]);
 
     // Obtiene todos los productos recorriendo las páginas disponibles.
     async function cargarTodosLosProductos(
@@ -362,6 +379,7 @@ function AdminProductos() {
 
                 {mostrarFormulario && (
                     <form
+                        ref={formularioRef}
                         className="admin-product-form"
                         onSubmit={(event) => void guardarProducto(event)}
                     >

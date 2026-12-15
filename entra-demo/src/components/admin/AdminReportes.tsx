@@ -30,19 +30,386 @@ function formatearMinutos(valor: number): string {
     })} min`;
 }
 
+const COLORES_ESTADOS = [
+    '#20666B',
+    '#3E9B94',
+    '#88C9C4',
+    '#E0A458',
+    '#D47777',
+    '#6685B5',
+    '#8D79AE',
+];
+
+function formatearEje(valor: number): string {
+    if (valor >= 1000000) {
+        return `$${(valor / 1000000).toLocaleString('es-CL', {
+            maximumFractionDigits: 1,
+        })} M`;
+    }
+
+    if (valor >= 1000) {
+        return `$${(valor / 1000).toLocaleString('es-CL', {
+            maximumFractionDigits: 1,
+        })} mil`;
+    }
+
+    return formatearMoneda(valor);
+}
+
+// ======================================================
+// GRÁFICO DE BARRAS: VENTAS POR HORA
+// ======================================================
+
+interface GraficoVentasProps {
+    datos: VentaPorHoraResponse[];
+}
+
+function GraficoVentas({ datos }: GraficoVentasProps) {
+    const ancho = 760;
+    const alto = 310;
+
+    const margenIzquierdo = 90;
+    const margenDerecho = 20;
+    const margenSuperior = 35;
+    const margenInferior = 65;
+
+    const anchoGrafico = ancho - margenIzquierdo - margenDerecho;
+    const altoGrafico = alto - margenSuperior - margenInferior;
+
+    const maximo = Math.max(
+        1,
+        ...datos.map((item) => item.montoTotal),
+    );
+
+    const maximoRedondeado = Math.ceil(maximo / 4) * 4 || 4;
+    const intervalo = maximoRedondeado / 4;
+
+    const espacio = anchoGrafico / datos.length;
+    const anchoBarra = Math.min(38, espacio * 0.58);
+
+    return (
+        <div
+            style={{
+                width: '100%',
+                overflowX: datos.length > 14 ? 'auto' : 'hidden',
+            }}
+        >
+            <svg
+                viewBox={`0 0 ${ancho} ${alto}`}
+                role="img"
+                aria-label="Gráfico de barras de ventas por hora"
+                style={{
+                    display: 'block',
+                    width: datos.length > 14 ? '900px' : '100%',
+                    minWidth: datos.length > 14 ? '900px' : '0',
+                    height: 'auto',
+                }}
+            >
+                {Array.from({ length: 5 }, (_, index) => {
+                    const valor = maximoRedondeado - intervalo * index;
+                    const y =
+                        margenSuperior +
+                        (altoGrafico / 4) * index;
+
+                    return (
+                        <g key={index}>
+                            <line
+                                x1={margenIzquierdo}
+                                y1={y}
+                                x2={ancho - margenDerecho}
+                                y2={y}
+                                stroke="#DCE8E7"
+                                strokeWidth="1"
+                                strokeDasharray="4 4"
+                            />
+
+                            <text
+                                x={margenIzquierdo - 12}
+                                y={y + 4}
+                                textAnchor="end"
+                                fill="#66817F"
+                                fontSize="11"
+                            >
+                                {formatearEje(valor)}
+                            </text>
+                        </g>
+                    );
+                })}
+
+                {datos.map((venta, index) => {
+                    const altura =
+                        (venta.montoTotal / maximoRedondeado) *
+                        altoGrafico;
+
+                    const x =
+                        margenIzquierdo +
+                        espacio * index +
+                        (espacio - anchoBarra) / 2;
+
+                    const y =
+                        margenSuperior +
+                        altoGrafico -
+                        altura;
+
+                    return (
+                        <g key={`${venta.hora}-${index}`}>
+                            <title>
+                                {venta.hora}: {formatearMoneda(venta.montoTotal)}
+                                {' | '}
+                                {venta.cantidadPedidos} pedidos
+                            </title>
+
+                            <rect
+                                x={x}
+                                y={y}
+                                width={anchoBarra}
+                                height={Math.max(0, altura)}
+                                rx="5"
+                                fill="#3E9B94"
+                            />
+
+                            <text
+                                x={x + anchoBarra / 2}
+                                y={Math.max(margenSuperior - 5, y - 9)}
+                                textAnchor="middle"
+                                fill="#20666B"
+                                fontSize="10"
+                                fontWeight="600"
+                            >
+                                {venta.cantidadPedidos}
+                            </text>
+
+                            <text
+                                x={x + anchoBarra / 2}
+                                y={alto - margenInferior + 22}
+                                textAnchor="middle"
+                                fill="#52706D"
+                                fontSize="11"
+                            >
+                                {venta.hora}
+                            </text>
+                        </g>
+                    );
+                })}
+
+                <text
+                    x={margenIzquierdo + anchoGrafico / 2}
+                    y={alto - 10}
+                    textAnchor="middle"
+                    fill="#66817F"
+                    fontSize="11"
+                >
+                    Hora del día
+                </text>
+            </svg>
+        </div>
+    );
+}
+
+// ======================================================
+// GRÁFICO CIRCULAR: PEDIDOS POR ESTADO
+// ======================================================
+
+interface GraficoEstadosProps {
+    datos: PedidoEstadoResponse[];
+    total: number;
+}
+
+function GraficoEstados({ datos, total }: GraficoEstadosProps) {
+    const radio = 72;
+    const circunferencia = 2 * Math.PI * radio;
+
+    let desplazamientoAcumulado = 0;
+
+    return (
+        <div
+            style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+                alignItems: 'center',
+                gap: '28px',
+                padding: '12px 0',
+            }}
+        >
+            <div
+                style={{
+                    display: 'flex',
+                    justifyContent: 'center',
+                }}
+            >
+                <svg
+                    viewBox="0 0 200 200"
+                    role="img"
+                    aria-label="Gráfico circular de distribución de pedidos por estado"
+                    style={{
+                        width: '100%',
+                        maxWidth: '230px',
+                        height: 'auto',
+                    }}
+                >
+                    <circle
+                        cx="100"
+                        cy="100"
+                        r={radio}
+                        fill="none"
+                        stroke="#E4EEEE"
+                        strokeWidth="28"
+                    />
+
+                    {datos.map((item, index) => {
+                        const proporcion =
+                            total > 0 ? item.cantidad / total : 0;
+
+                        const longitud =
+                            proporcion * circunferencia;
+
+                        const desplazamiento =
+                            desplazamientoAcumulado;
+
+                        desplazamientoAcumulado += longitud;
+
+                        if (longitud <= 0) {
+                            return null;
+                        }
+
+                        return (
+                            <circle
+                                key={item.estado}
+                                cx="100"
+                                cy="100"
+                                r={radio}
+                                fill="none"
+                                stroke={
+                                    COLORES_ESTADOS[
+                                        index % COLORES_ESTADOS.length
+                                    ]
+                                }
+                                strokeWidth="28"
+                                strokeDasharray={`${longitud} ${circunferencia - longitud}`}
+                                strokeDashoffset={-desplazamiento}
+                                transform="rotate(-90 100 100)"
+                            >
+                                <title>
+                                    {item.estado}: {item.cantidad} pedidos
+                                </title>
+                            </circle>
+                        );
+                    })}
+
+                    <text
+                        x="100"
+                        y="94"
+                        textAnchor="middle"
+                        fill="#20666B"
+                        fontSize="27"
+                        fontWeight="700"
+                    >
+                        {total}
+                    </text>
+
+                    <text
+                        x="100"
+                        y="116"
+                        textAnchor="middle"
+                        fill="#66817F"
+                        fontSize="11"
+                    >
+                        Pedidos
+                    </text>
+                </svg>
+            </div>
+
+            <div
+                style={{
+                    display: 'grid',
+                    gap: '14px',
+                }}
+            >
+                {datos.map((item, index) => {
+                    const porcentaje =
+                        total > 0
+                            ? (item.cantidad / total) * 100
+                            : 0;
+
+                    return (
+                        <div
+                            key={item.estado}
+                            style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                gap: '12px',
+                            }}
+                        >
+                            <div
+                                style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '9px',
+                                    minWidth: 0,
+                                }}
+                            >
+                                <span
+                                    style={{
+                                        width: '12px',
+                                        height: '12px',
+                                        minWidth: '12px',
+                                        borderRadius: '3px',
+                                        background:
+                                            COLORES_ESTADOS[
+                                                index % COLORES_ESTADOS.length
+                                            ],
+                                    }}
+                                />
+
+                                <strong
+                                    style={{
+                                        fontSize: '14px',
+                                        overflowWrap: 'anywhere',
+                                    }}
+                                >
+                                    {item.estado}
+                                </strong>
+                            </div>
+
+                            <span
+                                style={{
+                                    fontSize: '13px',
+                                    color: '#52706D',
+                                    whiteSpace: 'nowrap',
+                                }}
+                            >
+                                {item.cantidad} ({porcentaje.toFixed(1)}%)
+                            </span>
+                        </div>
+                    );
+                })}
+            </div>
+        </div>
+    );
+}
+
+// ======================================================
+// COMPONENTE PRINCIPAL
+// ======================================================
+
 function AdminReportes() {
     const { instance, accounts } = useMsal();
 
     const [kpis, setKpis] = useState<KpiResponse | null>(null);
+
     const [ventasPorHora, setVentasPorHora] = useState<
         VentaPorHoraResponse[]
     >([]);
+
     const [productosTop, setProductosTop] = useState<
         ProductoTopResponse[]
     >([]);
+
     const [pedidosPorEstado, setPedidosPorEstado] = useState<
         PedidoEstadoResponse[]
     >([]);
+
     const [tiemposEntrega, setTiemposEntrega] =
         useState<TiempoEntregaResponse | null>(null);
 
@@ -146,16 +513,6 @@ function AdminReportes() {
         );
     }
 
-    const maxVentas = Math.max(
-        1,
-        ...ventasPorHora.map((venta) => venta.montoTotal),
-    );
-
-    const maxProductos = Math.max(
-        1,
-        ...productosTop.map((producto) => producto.unidadesVendidas),
-    );
-
     const totalPedidosEstados = pedidosPorEstado.reduce(
         (total, item) => total + item.cantidad,
         0,
@@ -181,7 +538,8 @@ function AdminReportes() {
                 </button>
             </div>
 
-            {/* Indicadores principales */}
+            {/* INDICADORES PRINCIPALES */}
+
             <div className="admin-summary">
                 <article className="summary-card">
                     <span>Total de pedidos</span>
@@ -218,14 +576,16 @@ function AdminReportes() {
                 </article>
             </div>
 
-            {/* Ventas por hora */}
+            {/* VENTAS POR HORA */}
+
             <section className="admin-section">
                 <div className="section-heading">
                     <div>
                         <span>Actividad comercial</span>
                         <h2>Ventas por hora</h2>
                         <p>
-                            Cantidad de pedidos y monto vendido en cada hora.
+                            Monto vendido en cada hora. Las cifras sobre
+                            las barras indican la cantidad de pedidos.
                         </p>
                     </div>
                 </div>
@@ -235,68 +595,14 @@ function AdminReportes() {
                         No hay información de ventas por hora.
                     </p>
                 ) : (
-                    <div
-                        style={{
-                            display: 'grid',
-                            gap: '16px',
-                        }}
-                    >
-                        {ventasPorHora.map((venta, index) => (
-                            <div
-                                key={`${venta.hora}-${index}`}
-                                style={{
-                                    display: 'grid',
-                                    gap: '6px',
-                                }}
-                            >
-                                <div
-                                    style={{
-                                        display: 'flex',
-                                        justifyContent: 'space-between',
-                                        flexWrap: 'wrap',
-                                        gap: '8px',
-                                    }}
-                                >
-                                    <strong>{venta.hora}</strong>
-
-                                    <span>
-                                        {venta.cantidadPedidos} pedidos ·{' '}
-                                        {formatearMoneda(venta.montoTotal)}
-                                    </span>
-                                </div>
-
-                                <div
-                                    style={{
-                                        width: '100%',
-                                        height: '12px',
-                                        background: '#e4eeee',
-                                        borderRadius: '20px',
-                                        overflow: 'hidden',
-                                    }}
-                                >
-                                    <div
-                                        style={{
-                                            width: `${
-                                                (venta.montoTotal / maxVentas) *
-                                                100
-                                            }%`,
-                                            height: '100%',
-                                            background: '#3E9B94',
-                                            borderRadius: '20px',
-                                            minWidth:
-                                                venta.montoTotal > 0
-                                                    ? '4px'
-                                                    : '0',
-                                        }}
-                                    />
-                                </div>
-                            </div>
-                        ))}
+                    <div className="clients-table-wrapper">
+                        <GraficoVentas datos={ventasPorHora} />
                     </div>
                 )}
             </section>
 
-            {/* Productos más vendidos */}
+            {/* PRODUCTOS MÁS VENDIDOS */}
+
             <section className="admin-section">
                 <div className="section-heading">
                     <div>
@@ -332,38 +638,9 @@ function AdminReportes() {
                                         </td>
 
                                         <td>
-                                            <div
-                                                style={{
-                                                    display: 'grid',
-                                                    gap: '5px',
-                                                    minWidth: '100px',
-                                                }}
-                                            >
-                                                <strong>
-                                                    {producto.unidadesVendidas}
-                                                </strong>
-
-                                                <div
-                                                    style={{
-                                                        height: '6px',
-                                                        background: '#e4eeee',
-                                                        borderRadius: '10px',
-                                                        overflow: 'hidden',
-                                                    }}
-                                                >
-                                                    <div
-                                                        style={{
-                                                            width: `${
-                                                                (producto.unidadesVendidas /
-                                                                    maxProductos) *
-                                                                100
-                                                            }%`,
-                                                            height: '100%',
-                                                            background: '#3E9B94',
-                                                        }}
-                                                    />
-                                                </div>
-                                            </div>
+                                            <strong>
+                                                {producto.unidadesVendidas}
+                                            </strong>
                                         </td>
 
                                         <td>
@@ -381,15 +658,16 @@ function AdminReportes() {
                 )}
             </section>
 
-            {/* Pedidos por estado */}
+            {/* PEDIDOS POR ESTADO */}
+
             <section className="admin-section">
                 <div className="section-heading">
                     <div>
                         <span>Estado operacional</span>
                         <h2>Pedidos por estado</h2>
                         <p>
-                            Distribución de pedidos según su etapa de
-                            procesamiento.
+                            Distribución porcentual de pedidos según su
+                            etapa de procesamiento.
                         </p>
                     </div>
                 </div>
@@ -399,69 +677,17 @@ function AdminReportes() {
                         No hay información de estados disponible.
                     </p>
                 ) : (
-                    <div
-                        style={{
-                            display: 'grid',
-                            gap: '16px',
-                        }}
-                    >
-                        {pedidosPorEstado.map((item) => {
-                            const porcentaje =
-                                totalPedidosEstados > 0
-                                    ? (item.cantidad / totalPedidosEstados) *
-                                      100
-                                    : 0;
-
-                            return (
-                                <div
-                                    key={item.estado}
-                                    style={{
-                                        display: 'grid',
-                                        gap: '6px',
-                                    }}
-                                >
-                                    <div
-                                        style={{
-                                            display: 'flex',
-                                            justifyContent: 'space-between',
-                                            flexWrap: 'wrap',
-                                            gap: '8px',
-                                        }}
-                                    >
-                                        <strong>{item.estado}</strong>
-
-                                        <span>
-                                            {item.cantidad} pedidos (
-                                            {porcentaje.toFixed(1)}%)
-                                        </span>
-                                    </div>
-
-                                    <div
-                                        style={{
-                                            width: '100%',
-                                            height: '12px',
-                                            background: '#e4eeee',
-                                            borderRadius: '20px',
-                                            overflow: 'hidden',
-                                        }}
-                                    >
-                                        <div
-                                            style={{
-                                                width: `${porcentaje}%`,
-                                                height: '100%',
-                                                background: '#20666B',
-                                                borderRadius: '20px',
-                                            }}
-                                        />
-                                    </div>
-                                </div>
-                            );
-                        })}
+                    <div className="clients-table-wrapper">
+                        <GraficoEstados
+                            datos={pedidosPorEstado}
+                            total={totalPedidosEstados}
+                        />
                     </div>
                 )}
             </section>
 
-            {/* Tiempos de entrega */}
+            {/* TIEMPOS DE ENTREGA */}
+
             <section className="admin-section">
                 <div className="section-heading">
                     <div>

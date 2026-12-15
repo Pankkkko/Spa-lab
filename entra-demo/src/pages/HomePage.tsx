@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import { useMsal } from "@azure/msal-react";
 
@@ -6,7 +7,7 @@ import OrdersModal from "../components/OrdersModal";
 // 🔧 DEBUG DE EVALUACIÓN
 // Se mantiene comentado para poder activarlo rápidamente.
 //
- import TokenDebugButton from "../components/TokenDebugButton";
+import TokenDebugButton from "../components/TokenDebugButton";
 
 import { obtenerPedidos } from "../api/pedidosApi";
 import type { Pedido } from "../api/pedidosApi";
@@ -17,12 +18,12 @@ import CatalogoNavbar from "../components/CatalogoNavbar";
 import CarritoModal from "../components/CarritoModal";
 import { useCarrito } from "../hooks/useCarrito";
 
-
 interface HomePageProps {
     isAuthenticated: boolean;
     onLogin: () => void;
     onLogout: () => void;
     onOpenCatalogo: () => void;
+    onCheckout: () => void;
 }
 
 function HomePage({
@@ -30,6 +31,7 @@ function HomePage({
     onLogin,
     onLogout,
     onOpenCatalogo,
+    onCheckout,
 }: HomePageProps) {
 
     const { instance, accounts } = useMsal();
@@ -43,7 +45,6 @@ function HomePage({
     const account =
         instance.getActiveAccount() ?? accounts[0];
 
-
     const [carritoAbierto, setCarritoAbierto] = useState(false);
 
     const {
@@ -54,8 +55,6 @@ function HomePage({
         vaciarCarrito,
     } = useCarrito();
 
-
-
     /* =====================================================
        CARGAR PEDIDOS
        ===================================================== */
@@ -63,10 +62,8 @@ function HomePage({
     useEffect(() => {
 
         if (!isAuthenticated) {
-
             setPedidos([]);
             setErrorPedidos("");
-
             return;
         }
 
@@ -78,12 +75,10 @@ function HomePage({
         }
 
         async function cargarPedidos() {
-
             setCargandoPedidos(true);
             setErrorPedidos("");
 
             try {
-
                 const resultado = await obtenerPedidos(
                     instance,
                     cuentaActual,
@@ -93,7 +88,6 @@ function HomePage({
                 setPedidos(resultado);
 
             } catch (error) {
-
                 console.error(
                     "Error al cargar pedidos:",
                     error,
@@ -106,16 +100,13 @@ function HomePage({
                 );
 
             } finally {
-
                 setCargandoPedidos(false);
-
             }
         }
 
         void cargarPedidos();
 
     }, [isAuthenticated, instance, accounts]);
-
 
     /* =====================================================
        PEDIDOS
@@ -129,7 +120,6 @@ function HomePage({
         setMostrarPedidos(false);
     }
 
-
     /* =====================================================
        USUARIO
        ===================================================== */
@@ -139,15 +129,21 @@ function HomePage({
         account?.username ??
         "Cliente";
 
+    /* =====================================================
+       CHECKOUT
+       ===================================================== */
+
+    function manejarCheckout() {
+        setCarritoAbierto(false);
+        onCheckout();
+    }
 
     return (
         <main className="home-page">
 
-
             {/* =====================================================
                 NAVBAR
                ===================================================== */}
-
 
             <CatalogoNavbar
                 isAuthenticated={isAuthenticated}
@@ -161,8 +157,6 @@ function HomePage({
                 onLogout={onLogout}
                 onAbrirCarrito={() => setCarritoAbierto(true)}
             />
-
-
 
             {/* =====================================================
                 HERO
@@ -188,7 +182,6 @@ function HomePage({
                         de manera rápida y sencilla.
                     </p>
 
-
                     <div className="hero-actions">
 
                         <button
@@ -199,9 +192,7 @@ function HomePage({
                             Explorar catálogo
                         </button>
 
-
                         {isAuthenticated ? (
-
                             <button
                                 className="hero-secondary-button"
                                 type="button"
@@ -209,9 +200,7 @@ function HomePage({
                             >
                                 Ver mis pedidos
                             </button>
-
                         ) : (
-
                             <button
                                 className="hero-secondary-button"
                                 type="button"
@@ -219,13 +208,11 @@ function HomePage({
                             >
                                 Iniciar sesión
                             </button>
-
                         )}
 
                     </div>
 
                 </div>
-
 
                 {/* =================================================
                     ILUSTRACIÓN
@@ -248,7 +235,6 @@ function HomePage({
                         </div>
 
                         <div>
-
                             <span>
                                 PEDIDOS360
                             </span>
@@ -256,7 +242,6 @@ function HomePage({
                             <strong>
                                 Compra fácil
                             </strong>
-
                         </div>
 
                     </div>
@@ -265,17 +250,14 @@ function HomePage({
 
             </section>
 
-
             {/* =====================================================
                 BIENVENIDA DEL USUARIO
                ===================================================== */}
 
             {isAuthenticated && account && (
-
                 <section className="home-user-section">
 
                     <div>
-
                         <span className="section-label">
                             TU CUENTA
                         </span>
@@ -288,9 +270,7 @@ function HomePage({
                             Revisa tus pedidos o continúa
                             explorando nuestro catálogo.
                         </p>
-
                     </div>
-
 
                     <button
                         className="section-button"
@@ -301,16 +281,13 @@ function HomePage({
                     </button>
 
                 </section>
-
             )}
-
 
             {/* =====================================================
                 TARJETAS DE ACCESO
                ===================================================== */}
 
             <section className="home-features">
-
 
                 {/* CATÁLOGO */}
 
@@ -341,7 +318,6 @@ function HomePage({
                     </button>
 
                 </article>
-
 
                 {/* PEDIDOS */}
 
@@ -379,7 +355,6 @@ function HomePage({
 
                 </article>
 
-
                 {/* PEDIDOS360 */}
 
                 <article className="feature-card">
@@ -406,37 +381,19 @@ function HomePage({
 
             </section>
 
-
             {/* =====================================================
                 DEBUG DE TOKEN
-               =====================================================
-
-                🔧 NO ELIMINAR.
-
-                Para activar el botón durante la evaluación:
-
-                1. Descomentar el import:
-
-                   import TokenDebugButton
-                   from "../components/TokenDebugButton";
-
-                2. Descomentar:
-
-                   {isAuthenticated && <TokenDebugButton />}
-
                ===================================================== */}
 
             {/*
                 {isAuthenticated && <TokenDebugButton />}
             */}
 
-
             {/* =====================================================
                 MODAL DE PEDIDOS
                ===================================================== */}
 
             {isAuthenticated && (
-
                 <OrdersModal
                     isOpen={mostrarPedidos}
                     onClose={cerrarPedidos}
@@ -444,8 +401,11 @@ function HomePage({
                     cargando={cargandoPedidos}
                     error={errorPedidos}
                 />
-
             )}
+
+            {/* =====================================================
+                MODAL DEL CARRITO
+               ===================================================== */}
 
             <CarritoModal
                 abierto={carritoAbierto}
@@ -454,8 +414,11 @@ function HomePage({
                 onCambiarCantidad={cambiarCantidad}
                 onEliminar={eliminarProducto}
                 onVaciar={vaciarCarrito}
+                onCheckout={manejarCheckout}
             />
+
             {isAuthenticated && <TokenDebugButton />}
+
         </main>
     );
 }

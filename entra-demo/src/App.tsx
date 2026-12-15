@@ -29,6 +29,7 @@ function App() {
 
     const [showLogin, setShowLogin] = useState(false);
     const [showCatalogo, setShowCatalogo] = useState(false);
+    const [abrirCheckoutInicial, setAbrirCheckoutInicial] = useState(false);
 
     const [userRole, setUserRole] = useState<UserRole>(null);
     const [cargandoRol, setCargandoRol] = useState(false);
@@ -41,6 +42,7 @@ function App() {
     function handleLogin() {
         setShowLogin(true);
         setShowCatalogo(false);
+        setAbrirCheckoutInicial(false);
     }
 
     function handleLogout() {
@@ -48,6 +50,7 @@ function App() {
         setEstadoPerfil('no-aplica');
         setShowLogin(false);
         setShowCatalogo(false);
+        setAbrirCheckoutInicial(false);
 
         void instance.logoutRedirect();
     }
@@ -55,11 +58,19 @@ function App() {
     function handleBackToHome() {
         setShowLogin(false);
         setShowCatalogo(false);
+        setAbrirCheckoutInicial(false);
     }
 
     function handleOpenCatalogo() {
         setShowCatalogo(true);
         setShowLogin(false);
+        setAbrirCheckoutInicial(false);
+    }
+
+    function handleOpenCheckout() {
+        setShowCatalogo(true);
+        setShowLogin(false);
+        setAbrirCheckoutInicial(true);
     }
 
     useEffect(() => {
@@ -183,6 +194,7 @@ function App() {
                 onBack={handleBackToHome}
                 onLogin={handleLogin}
                 onLogout={handleLogout}
+                abrirCheckoutInicial={abrirCheckoutInicial}
             />
         );
     }
@@ -198,6 +210,7 @@ function App() {
                 onLogin={handleLogin}
                 onLogout={handleLogout}
                 onOpenCatalogo={handleOpenCatalogo}
+                onCheckout={handleOpenCheckout}
             />
         );
     }
@@ -215,8 +228,10 @@ function App() {
     }
 
     if (userRole === 'Cliente') {
-        if (estadoPerfil === 'cargando' ||
-            estadoPerfil === 'no-aplica') {
+        if (
+            estadoPerfil === 'cargando' ||
+            estadoPerfil === 'no-aplica'
+        ) {
             return (
                 <main className="perfil-cliente-page">
                     <section className="perfil-cliente-card">
@@ -299,6 +314,7 @@ function App() {
                 onLogin={handleLogin}
                 onLogout={handleLogout}
                 onOpenCatalogo={handleOpenCatalogo}
+                onCheckout={handleOpenCheckout}
             />
         );
     }
